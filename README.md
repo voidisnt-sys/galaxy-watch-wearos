@@ -95,6 +95,11 @@ restarts into Wear OS.
 Add `--preserve-data` to keep your apps and settings: the installer then skips
 `rootfs.img` (p18, Android's `/data`) and flashes everything else.
 
+To re-send only what changed, add `--only`: `--only csc.img` flashes just the
+vendor image (96 MB) and skips the rest of the package, `--only user.img` just
+the payload. The whole package is still validated first, and the live PIT
+check still covers every partition.
+
 ## Developer mode
 
 An empty file at `/oem/r800dev/android/DEV` turns on developer mode. It adds a root

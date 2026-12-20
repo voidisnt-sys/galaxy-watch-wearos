@@ -73,14 +73,32 @@ def recv_exact(sock: socket.socket, length: int) -> bytes:
 DATA_PARTITION_IMAGE = "rootfs.img"  # p18: Android /data (ext4 labelled r800data)
 
 
-def select_members(members, preserve_data: bool = False):
-    """Flash list for the session. With preserve_data, rootfs.img (p18, where
-    Android's /data lives) is left untouched so apps and settings survive an
-    update. The archive itself must still contain it: the preflight validates
-    the complete package before anything is skipped here."""
-    if not preserve_data:
-        return list(members)
-    return [m for m in members if m.name != DATA_PARTITION_IMAGE]
+def select_members(members, preserve_data: bool = False, only: str | None = None):
+    """Flash list for the session. The archive is always validated whole, then
+    partitions are skipped here so nothing unchanged has to be sent again:
+
+    - only: comma-separated image names to flash (e.g. "csc.img" for a vendor
+      tweak). Unknown or duplicate names are refused.
+    - preserve_data: drop rootfs.img (p18, where Android's /data lives) so
+      apps and settings survive an update.
+    """
+    selected = list(members)
+    if only:
+        wanted = [name.strip() for name in only.split(",") if name.strip()]
+        if not wanted:
+            raise ValueError("--only is empty")
+        if len(set(wanted)) != len(wanted):
+            raise ValueError("--only lists a partition twice")
+        present = {m.name for m in selected}
+        unknown = [name for name in wanted if name not in present]
+        if unknown:
+            raise ValueError(f"--only names not in the archive: {', '.join(unknown)}")
+        selected = [m for m in selected if m.name in wanted]
+    if preserve_data:
+        selected = [m for m in selected if m.name != DATA_PARTITION_IMAGE]
+    if not selected:
+        raise ValueError("nothing left to flash after --only/--preserve-data")
+    return selected
 
 
 def format_progress(prefix: str, current: int, total: int, start_time: float):
@@ -95,7 +113,7 @@ def format_progress(prefix: str, current: int, total: int, start_time: float):
 
 
 def flash_ap_package(ap_path: str, host: str = "0.0.0.0", port: int = ODIN_PORT, auto_reboot: bool = True,
-                     preserve_data: bool = False):
+                     preserve_data: bool = False, only: str | None = None):
     print("=" * 72)
     print("  NetOdin Python Flasher (Samsung Galaxy Watch SM-R800)")
     print("=" * 72)
@@ -112,11 +130,16 @@ def flash_ap_package(ap_path: str, host: str = "0.0.0.0", port: int = ODIN_PORT,
     print(f"[*] Analyzing firmware package: {os.path.basename(ap_path)}")
     tar_obj = tarfile.open(ap_path, "r:")
     members = r800_safety.validate_archive(tar_obj)
-    if preserve_data:
-        skipped = len(members) - len(select_members(members, True))
-        print(f"  [*] --preserve-data: {DATA_PARTITION_IMAGE} (p18, Android /data) will NOT be flashed"
-              f" ({skipped} of {len(members)} partitions skipped)")
-        members = select_members(members, True)
+    try:
+        selected = select_members(members, preserve_data=preserve_data, only=only)
+    except ValueError as exc:
+        tar_obj.close()
+        raise SystemExit(f"[-] {exc}")
+    if len(selected) != len(members):
+        kept = {m.name for m in selected}
+        skipped = [m.name for m in members if m.name not in kept]
+        print(f"  [*] Flashing {len(selected)}/{len(members)} partitions; skipping: {', '.join(skipped)}")
+    members = selected
     total_payload = sum(m.size for m in members)
     print(f"  [+] Found {len(members)} partitions to flash (Total: {total_payload / 1024 / 1024:.2f} MB):")
     for m in members:
@@ -325,6 +348,8 @@ def main():
     parser.add_argument("--no-reboot", action="store_true", help="Do not reboot watch after flashing")
     parser.add_argument("--preserve-data", action="store_true",
                         help="Do not flash rootfs.img (p18): keep Android /data, apps and settings")
+    parser.add_argument("--only", metavar="IMG[,IMG...]",
+                        help="Flash only these archive members (e.g. csc.img for a vendor tweak)")
     args = parser.parse_args()
 
     if args.reboot_only:
@@ -340,7 +365,7 @@ def main():
         parser.error("Live flashing requires --confirm-r800 after --preflight-only. "
                      "Bootloader compatibility and physical recovery remain unverified.")
     flash_ap_package(args.ap, host=args.host, port=args.port, auto_reboot=not args.no_reboot,
-                     preserve_data=args.preserve_data)
+                     preserve_data=args.preserve_data, only=args.only)
 
 
 if __name__ == "__main__":

@@ -149,6 +149,28 @@ class PreserveDataTests(unittest.TestCase):
         selected = [m.name for m in netodin.select_members(members)]
         self.assertEqual(selected, [m.name for m in members])
 
+    def test_only_flashes_named_partitions(self):
+        members = [tarfile.TarInfo(n) for n in guard.EXPECTED_IMAGES]
+        selected = [m.name for m in netodin.select_members(members, only="csc.img")]
+        self.assertEqual(selected, ["csc.img"])
+
+    def test_only_keeps_archive_order(self):
+        members = [tarfile.TarInfo(n) for n in guard.EXPECTED_IMAGES]
+        selected = [m.name for m in netodin.select_members(members, only="user.img,dzImage")]
+        self.assertEqual(selected, ["dzImage", "user.img"])
+
+    def test_only_rejects_unknown_and_duplicate_names(self):
+        members = [tarfile.TarInfo(n) for n in guard.EXPECTED_IMAGES]
+        with self.assertRaises(ValueError):
+            netodin.select_members(members, only="cm.bin")
+        with self.assertRaises(ValueError):
+            netodin.select_members(members, only="csc.img,csc.img")
+
+    def test_only_rootfs_with_preserve_data_is_empty(self):
+        members = [tarfile.TarInfo(n) for n in guard.EXPECTED_IMAGES]
+        with self.assertRaises(ValueError):
+            netodin.select_members(members, only="rootfs.img", preserve_data=True)
+
     def test_archive_still_needs_rootfs_for_preflight(self):
         # --preserve-data skips p18 at flash time; it does not relax validation
         with tempfile.TemporaryDirectory() as tmp:
