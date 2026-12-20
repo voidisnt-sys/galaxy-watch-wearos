@@ -324,6 +324,9 @@ if [ -n "$SW" ]; then
     # decompressing pages nobody asked for). Measured: cold app launch
     # ~1.1 s -> ~0.8 s, refaults during a launch/scroll test 22k -> <2k.
     echo 0 > /proc/sys/vm/page-cluster
+    # Same at the block layer: swap-ins are random pages, the 128 KB default
+    # read-ahead just decompresses neighbors nobody reads.
+    echo 0 > /sys/block/zram$SW/queue/read_ahead_kb 2>/dev/null
 fi
 
 # ---- eMMC I/O (2026-12-20): p18 (/data) sits on mmcblk0. App starts are mostly
@@ -351,6 +354,12 @@ if $B mount -o remount,noatime /data 2>/dev/null; then
 else
     k "io: /data remount failed"
 fi
+# Writeback: start flushing earlier and in smaller batches on this eMMC, so a
+# Play Store download or dex2oat run does not stall the UI in one long burst.
+echo 5 > /proc/sys/vm/dirty_background_ratio
+echo 10 > /proc/sys/vm/dirty_ratio
+echo 200 > /proc/sys/vm/dirty_expire_centisecs
+echo 500 > /proc/sys/vm/dirty_writeback_centisecs
 
 # ---- GPU. CONFIG_MALI_SEC_UTILIZATION is on in the kernel config now, so the
 # Mali DVFS governor should see real utilization and scale 200-667 by itself.
@@ -396,6 +405,11 @@ fi
     echo 1 > /dev/stune/foreground/schedtune.prefer_idle
     /system/bin/setprop dalvik.vm.dex2oat-cpu-set 0
     /system/bin/setprop dalvik.vm.boot-dex2oat-cpu-set 0
+    # schedutil reacts to load within ~2 ms instead of the 10 ms default, so a
+    # short UI burst still gets the frequency it needs.
+    for c in 0 1; do
+        echo 2000 > /sys/devices/system/cpu/cpu$c/cpufreq/schedutil/rate_limit_us 2>/dev/null
+    done
     # ABOX idle power-off (2026-11-18): when audio goes idle, stop the DSP
     # cleanly so it drops its MIF request (flexpmu "MIF req_Master 0x2");
     # idle (SICD) can then power the memory interface down like Tizen
@@ -525,6 +539,16 @@ fi
           touch /data/r800-memtrim3
           k "memory trims applied (/data/r800-memtrim3)"
       fi
+      # Always-on Wi-Fi/BLE scanning is pure background cost (the chip wakes
+      # the CPU on every scan result) and nothing here needs it. Versioned
+      # marker like the trims above: rm /data/r800-perf2 to re-apply.
+      if [ ! -f /data/r800-perf2 ]; then
+          /system/bin/settings put global ble_scan_always_enabled 0
+          /system/bin/settings put global wifi_scan_always_enabled 0
+          /system/bin/settings put global wifi_scan_throttle_enabled 1
+          touch /data/r800-perf2
+          k "scan settings applied (/data/r800-perf2)"
+      fi
       # Touchscreen IDC (2026-11-19): with no IDC, InputReader treats the
       # internal touchscreen as touch.wake=0, so touches never wake the device.
       # A tilt-to-wake "peek" lights the screen while the power manager stays
@@ -630,6 +654,10 @@ fi
             touch /data/r800-grown && k "/data grown to $($B df -h /data | $B awk 'NR==2{print $2}')"
     fi
 
+    # eMMC: discard free blocks once per boot (background, cheap when clean);
+    # keeps writes fast as the filesystem ages.
+    [ -x /system/bin/fstrim ] && ( /system/bin/fstrim /data > /dev/null 2>&1 & )
+
     # One-time, kept in the persistent /data: each svc/settings/pm/am call starts a
     # whole VM. rm /data/r800-setup-done (or RESET_DATA) to redo it.
     if [ ! -f /data/r800-setup-done ]; then
@@ -665,7 +693,7 @@ fi
           esac
           $B sleep 6
       done
-      PKGS="com.google.android.gms com.android.systemui"
+      PKGS="com.google.android.gms com.android.systemui com.android.vending com.google.android.deskclock com.google.android.apps.wearable.settings com.google.android.apps.maps com.google.android.wearable.healthservices"
       for p in "$(/system/bin/cmd package resolve-activity --brief \
                       -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null |
                   $B tail -1 | $B cut -d/ -f1)" \
