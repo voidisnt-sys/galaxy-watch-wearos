@@ -92,6 +92,9 @@ start an open network named `SM-R800`, then flash with `netodin.py` as in the
 install steps. To cancel, hold the bottom button for 3 seconds. The watch then
 restarts into Wear OS.
 
+Add `--preserve-data` to keep your apps and settings: the installer then skips
+`rootfs.img` (p18, Android's `/data`) and flashes everything else.
+
 ## Developer mode
 
 An empty file at `/oem/r800dev/android/DEV` turns on developer mode. It adds a root

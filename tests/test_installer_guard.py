@@ -137,6 +137,27 @@ class ArchiveTests(unittest.TestCase):
                 self.assertEqual(raised.exception.code, 2)
 
 
+class PreserveDataTests(unittest.TestCase):
+    def test_preserve_data_skips_only_rootfs(self):
+        members = [tarfile.TarInfo(n) for n in guard.EXPECTED_IMAGES]
+        selected = [m.name for m in netodin.select_members(members, preserve_data=True)]
+        self.assertNotIn("rootfs.img", selected)
+        self.assertEqual(len(selected), len(guard.EXPECTED_IMAGES) - 1)
+
+    def test_default_flashes_everything(self):
+        members = [tarfile.TarInfo(n) for n in guard.EXPECTED_IMAGES]
+        selected = [m.name for m in netodin.select_members(members)]
+        self.assertEqual(selected, [m.name for m in members])
+
+    def test_archive_still_needs_rootfs_for_preflight(self):
+        # --preserve-data skips p18 at flash time; it does not relax validation
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "R800-WearOS.tar.md5"
+            synthetic_archive(path, omit=("rootfs.img",))
+            with self.assertRaises(guard.SafetyError):
+                guard.preflight_file(path)
+
+
 class SourceChecks(unittest.TestCase):
     def test_no_default_pit_or_partition_zero(self):
         source = (ROOT / "installer" / "netodin.py").read_text(encoding="utf-8")

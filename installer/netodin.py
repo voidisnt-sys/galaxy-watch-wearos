@@ -70,6 +70,19 @@ def recv_exact(sock: socket.socket, length: int) -> bytes:
     return bytes(buf)
 
 
+DATA_PARTITION_IMAGE = "rootfs.img"  # p18: Android /data (ext4 labelled r800data)
+
+
+def select_members(members, preserve_data: bool = False):
+    """Flash list for the session. With preserve_data, rootfs.img (p18, where
+    Android's /data lives) is left untouched so apps and settings survive an
+    update. The archive itself must still contain it: the preflight validates
+    the complete package before anything is skipped here."""
+    if not preserve_data:
+        return list(members)
+    return [m for m in members if m.name != DATA_PARTITION_IMAGE]
+
+
 def format_progress(prefix: str, current: int, total: int, start_time: float):
     elapsed = max(time.time() - start_time, 0.001)
     speed_mb = (current / (1024 * 1024)) / elapsed
@@ -81,7 +94,8 @@ def format_progress(prefix: str, current: int, total: int, start_time: float):
     sys.stdout.flush()
 
 
-def flash_ap_package(ap_path: str, host: str = "0.0.0.0", port: int = ODIN_PORT, auto_reboot: bool = True):
+def flash_ap_package(ap_path: str, host: str = "0.0.0.0", port: int = ODIN_PORT, auto_reboot: bool = True,
+                     preserve_data: bool = False):
     print("=" * 72)
     print("  NetOdin Python Flasher (Samsung Galaxy Watch SM-R800)")
     print("=" * 72)
@@ -98,6 +112,11 @@ def flash_ap_package(ap_path: str, host: str = "0.0.0.0", port: int = ODIN_PORT,
     print(f"[*] Analyzing firmware package: {os.path.basename(ap_path)}")
     tar_obj = tarfile.open(ap_path, "r:")
     members = r800_safety.validate_archive(tar_obj)
+    if preserve_data:
+        skipped = len(members) - len(select_members(members, True))
+        print(f"  [*] --preserve-data: {DATA_PARTITION_IMAGE} (p18, Android /data) will NOT be flashed"
+              f" ({skipped} of {len(members)} partitions skipped)")
+        members = select_members(members, True)
     total_payload = sum(m.size for m in members)
     print(f"  [+] Found {len(members)} partitions to flash (Total: {total_payload / 1024 / 1024:.2f} MB):")
     for m in members:
@@ -304,6 +323,8 @@ def main():
     parser.add_argument("--port", type=int, default=ODIN_PORT, help=f"TCP port to listen on (default: {ODIN_PORT})")
     parser.add_argument("--host", default="0.0.0.0", help="Host interface to bind (default: 0.0.0.0)")
     parser.add_argument("--no-reboot", action="store_true", help="Do not reboot watch after flashing")
+    parser.add_argument("--preserve-data", action="store_true",
+                        help="Do not flash rootfs.img (p18): keep Android /data, apps and settings")
     args = parser.parse_args()
 
     if args.reboot_only:
@@ -318,7 +339,8 @@ def main():
     if not args.confirm_r800:
         parser.error("Live flashing requires --confirm-r800 after --preflight-only. "
                      "Bootloader compatibility and physical recovery remain unverified.")
-    flash_ap_package(args.ap, host=args.host, port=args.port, auto_reboot=not args.no_reboot)
+    flash_ap_package(args.ap, host=args.host, port=args.port, auto_reboot=not args.no_reboot,
+                     preserve_data=args.preserve_data)
 
 
 if __name__ == "__main__":
