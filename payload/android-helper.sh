@@ -18,6 +18,14 @@ if dev; then SLOG=/oem/r800dev/sensors.log; else SLOG=/dev/null; fi
 for p in psi_complete_stall_ms=500 thrashing_limit=20 swap_free_low_percentage=15; do
     [ -z "$(/system/bin/getprop ro.lmk.${p%%=*})" ] && /system/bin/setprop ro.lmk.${p%%=*} ${p#*=}
 done
+# ---- less logging (2026-12-20): logd buffers and traced cost RAM and flash
+# writes on a 768 MB watch. 256 KB per buffer is still plenty to debug; traced
+# (perfetto) is only useful while someone profiles. Buffer sizes apply from the
+# next boot (logd reads them at start), traced stops now.
+/system/bin/setprop persist.logd.size 262144
+/system/bin/setprop persist.logd.size.crash 262144
+/system/bin/setprop persist.traced.enable 0
+/system/bin/stop traced 2>/dev/null
 # Android's init mounts its own /dev, so the loop3 node start.sh made in the
 # initramfs is gone. Recreate it (we are root, before system_server) so
 # ro.frp.pst=/dev/loop3 resolves when PersistentDataBlockService starts.
@@ -318,6 +326,32 @@ if [ -n "$SW" ]; then
     echo 0 > /proc/sys/vm/page-cluster
 fi
 
+# ---- eMMC I/O (2026-12-20): p18 (/data) sits on mmcblk0. App starts are mostly
+# random 4K reads, so the 128 KB default read-ahead wastes time and page cache;
+# per-IO stats and writeback throttling are extra work per request. /data also
+# drops atime: every read otherwise dirties the journal on this eMMC.
+Q=/sys/block/mmcblk0/queue
+if [ -d $Q ]; then
+    IOS=
+    for s in none noop mq-deadline deadline; do
+        if $B grep -qw $s $Q/scheduler 2>/dev/null; then
+            echo $s > $Q/scheduler 2>/dev/null && IOS=$s
+            break
+        fi
+    done
+    echo 32 > $Q/read_ahead_kb 2>/dev/null
+    echo 0 > $Q/iostats 2>/dev/null
+    echo 0 > $Q/add_random 2>/dev/null
+    echo 0 > $Q/wbt_lat_usec 2>/dev/null
+    echo 32 > /sys/block/loop2/queue/read_ahead_kb 2>/dev/null
+    k "io: scheduler=${IOS:-unchanged}, read-ahead=$($B cat $Q/read_ahead_kb 2>/dev/null) KB"
+fi
+if $B mount -o remount,noatime /data 2>/dev/null; then
+    k "io: /data remounted noatime"
+else
+    k "io: /data remount failed"
+fi
+
 # ---- GPU. CONFIG_MALI_SEC_UTILIZATION is on in the kernel config now, so the
 # Mali DVFS governor should see real utilization and scale 200-667 by itself.
 # Until that build is flashed and verified, keep pinning: with utilization
@@ -609,6 +643,48 @@ fi
           touch /data/r800-setup-done
           k "one-time setup done" ) > /dev/null 2>&1 &
     fi
+
+    # One-time perf settings, own marker: they must still run on an install
+    # that already has r800-setup-done. rm /data/r800-perf-done to redo.
+    if [ ! -f /data/r800-perf-done ]; then
+        ( /system/bin/settings put global window_animation_scale 0.5
+          /system/bin/settings put global transition_animation_scale 0.5
+          /system/bin/settings put global animator_duration_scale 0.5
+          touch /data/r800-perf-done
+          k "perf: animations set to 0.5x" ) > /dev/null 2>&1 &
+    fi
+
+    # Background AOT compile of the apps on the launch path, once each, only
+    # while charging (dex2oat is pinned to cpu0 above and takes a long time on
+    # these two A53s; on the charger the heat and latency do not matter). Each
+    # finished package is recorded, so an interrupted run continues next boot.
+    AOT=/data/r800-aot-done
+    ( for i in $($B seq 1 600); do
+          case "$($B cat /sys/class/power_supply/battery/status 2>/dev/null)" in
+              Charging|Full) break ;;
+          esac
+          $B sleep 6
+      done
+      PKGS="com.google.android.gms com.android.systemui"
+      for p in "$(/system/bin/cmd package resolve-activity --brief \
+                      -a android.intent.action.MAIN -c android.intent.category.HOME 2>/dev/null |
+                  $B tail -1 | $B cut -d/ -f1)" \
+               "$(/system/bin/settings get secure default_input_method 2>/dev/null |
+                  $B cut -d/ -f1)" \
+               com.google.android.wearable.app; do
+          [ -n "$p" ] && PKGS="$PKGS $p"
+      done
+      for p in $PKGS; do
+          $B grep -qx "$p" $AOT 2>/dev/null && continue
+          /system/bin/pm path "$p" > /dev/null 2>&1 || continue
+          if /system/bin/cmd package compile -m speed -f "$p" > /dev/null 2>&1; then
+              echo "$p" >> $AOT
+              k "aot: compiled $p"
+          else
+              k "aot: compile failed $p"
+          fi
+      done
+      k "aot: pass finished" ) &
 
     # Developer mode (android/DEV): Wi-Fi forced on with the Wear Wi-Fi mediator
     # off, the phone's Bluetooth internet proxy (sysproxyd) stopped, and a root
