@@ -3,7 +3,7 @@
  *
  * 1. Top button (gpio_keys KEY_BACK, grabbed):
  *      short press: BACK, or screen off on the watch face
- *      hold 0.5 s:   recents (KEY_APPSELECT), to close open apps
+ *      hold 0.5 s:   recents (KEY_ALL_APPLICATIONS, ALL_APPS key), to close open apps
  * 2. Bottom button (s2mpw02-power-keys, grabbed):
  *      short press:  HOME (KEY_HOMEPAGE), or WAKEUP if screen off/ambient
  *      double press: ASSIST intent
@@ -357,7 +357,7 @@ static int make_uinput_keys(void)
 	ioctl(fd, UI_SET_KEYBIT, KEY_HOMEPAGE);
 	ioctl(fd, UI_SET_KEYBIT, KEY_POWER);
 	ioctl(fd, UI_SET_KEYBIT, KEY_BACK);
-	ioctl(fd, UI_SET_KEYBIT, KEY_APPSELECT);
+	ioctl(fd, UI_SET_KEYBIT, KEY_ALL_APPLICATIONS);
 	memset(&u, 0, sizeof(u));
 	snprintf(u.name, UINPUT_MAX_NAME_SIZE, "r800-keys");
 	u.id.bustype = BUS_VIRTUAL;
@@ -717,7 +717,7 @@ int main(int argc, char **argv)
 			home_due = 0;
 		}
 		if (top_held && !top_sent && t - top_down >= TOP_HOLD_MS) {
-			tap(out, KEY_APPSELECT);	/* recents: close open apps */
+			tap(out, KEY_ALL_APPLICATIONS);	/* recents: close open apps */
 			top_sent = 1;
 		}
 		if (b_held && !p_sent && t - b_down >= HOLD_MS) {
