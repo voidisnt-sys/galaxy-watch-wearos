@@ -26,6 +26,12 @@ done
 /system/bin/setprop persist.logd.size.crash 262144
 /system/bin/setprop persist.traced.enable 0
 /system/bin/stop traced 2>/dev/null
+# Console only: nothing reads the serial console, and the kmsg ring keeps every
+# message for debugging. 3 = errors and up on the console.
+echo '3 4 1 7' > /proc/sys/kernel/printk
+# SurfaceFlinger latches buffers as soon as they are ready instead of waiting
+# for the vsync deadline (debug.sf.latch_unsignaled, read at SF start).
+/system/bin/setprop debug.sf.latch_unsignaled 1
 # Android's init mounts its own /dev, so the loop3 node start.sh made in the
 # initramfs is gone. Recreate it (we are root, before system_server) so
 # ro.frp.pst=/dev/loop3 resolves when PersistentDataBlockService starts.
@@ -311,15 +317,19 @@ dev && $B dmesg | $B grep -i -E "exynos-dm|exynos_acme|fvmap|devfreq|G3D|ztm620|
 SW=$($B cat /sys/class/zram-control/hot_add 2>/dev/null)
 if [ -n "$SW" ]; then
     echo lz4 > /sys/block/zram$SW/comp_algorithm 2>/dev/null
-    # 400 MB: lz4 packs ~3:1 here, so a full device costs ~135 MB of RAM; at
-    # 300 MB it sat nearly full and lmkd dropped cached apps more often.
-    echo 419430400 > /sys/block/zram$SW/disksize
+    # 512 MB (A/B, 2026-12-20): at 300 MB it sat nearly full and lmkd dropped
+    # cached apps more often; 400 MB helped. lz4 packs ~3:1 here, so a full
+    # device costs ~170 MB of RAM. Revert to 419430400 if it thrashes more.
+    echo 536870912 > /sys/block/zram$SW/disksize
     for i in 1 2 3 4 5 6 7 8 9 10; do [ -b /dev/block/zram$SW ] && break; $B sleep 1; done
     [ -b /dev/block/zram$SW ] || $B mknod /dev/block/zram$SW b $($B cat /sys/block/zram$SW/dev | $B tr : ' ')
     $B mkswap /dev/block/zram$SW >/dev/null 2>&1 && $B swapon /dev/block/zram$SW
     echo 100 > /proc/sys/vm/swappiness
     # kswapd starts earlier (default 10): fewer direct-reclaim stalls (UI jank)
     echo 40 > /proc/sys/vm/watermark_scale_factor
+    # Keep a little more free memory reserved so kswapd stays ahead of
+    # allocations (A/B, 2026-12-20). Revert: echo 4096 here.
+    echo 8192 > /proc/sys/vm/min_free_kbytes
     # zram swap: no read-ahead (page-cluster 3 = 8 pages per swap-in, mostly
     # decompressing pages nobody asked for). Measured: cold app launch
     # ~1.1 s -> ~0.8 s, refaults during a launch/scroll test 22k -> <2k.
@@ -539,15 +549,19 @@ fi
           touch /data/r800-memtrim3
           k "memory trims applied (/data/r800-memtrim3)"
       fi
-      # Always-on Wi-Fi/BLE scanning is pure background cost (the chip wakes
-      # the CPU on every scan result) and nothing here needs it. Versioned
-      # marker like the trims above: rm /data/r800-perf2 to re-apply.
-      if [ ! -f /data/r800-perf2 ]; then
+      # Background/OS settings, versioned marker like the trims above (bump the
+      # number when a setting is added; rm the file to re-apply):
+      #   always-on Wi-Fi/BLE scanning off (the chip wakes the CPU per result);
+      #   cached-app freezer on (kernel has CONFIG_CGROUP_FREEZER): cached apps
+      #   are frozen instead of killed, so switching back is faster and zram
+      #   does not thrash.
+      if [ ! -f /data/r800-perf3 ]; then
           /system/bin/settings put global ble_scan_always_enabled 0
           /system/bin/settings put global wifi_scan_always_enabled 0
           /system/bin/settings put global wifi_scan_throttle_enabled 1
-          touch /data/r800-perf2
-          k "scan settings applied (/data/r800-perf2)"
+          /system/bin/settings put global cached_apps_freezer enabled
+          touch /data/r800-perf3
+          k "perf settings applied (/data/r800-perf3)"
       fi
       # Touchscreen IDC (2026-11-19): with no IDC, InputReader treats the
       # internal touchscreen as touch.wake=0, so touches never wake the device.
