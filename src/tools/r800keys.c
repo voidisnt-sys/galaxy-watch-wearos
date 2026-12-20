@@ -1,7 +1,9 @@
 /*
  * r800keys (with Tizen-style bezel-to-swipe on Watch Face & Tiles Carousel):
  *
- * 1. Top button (gpio_keys KEY_BACK) on the watch face turns the screen off.
+ * 1. Top button (gpio_keys KEY_BACK, grabbed):
+ *      short press: BACK, or screen off on the watch face
+ *      hold 0.5 s:   recents (KEY_APPSELECT), to close open apps
  * 2. Bottom button (s2mpw02-power-keys, grabbed):
  *      short press:  HOME (KEY_HOMEPAGE), or WAKEUP if screen off/ambient
  *      double press: ASSIST intent
@@ -36,6 +38,7 @@
 #define DOUBLE_MS     350   /* bottom button double press */
 #define HOLD_MS       600   /* bottom button held this long = power menu */
 #define POWER_HOLD_MS 800   /* POWER down this long: Android long press */
+#define TOP_HOLD_MS   500   /* top button held this long = recents */
 #define SWIPE_COOL_MS 220   /* debounce/settle cooldown between bezel swipes */
 /*
  * Fast spins (Tizen-style): bezel clicks are queued instead of dropped during
@@ -353,6 +356,8 @@ static int make_uinput_keys(void)
 	ioctl(fd, UI_SET_KEYBIT, KEY_WAKEUP);
 	ioctl(fd, UI_SET_KEYBIT, KEY_HOMEPAGE);
 	ioctl(fd, UI_SET_KEYBIT, KEY_POWER);
+	ioctl(fd, UI_SET_KEYBIT, KEY_BACK);
+	ioctl(fd, UI_SET_KEYBIT, KEY_APPSELECT);
 	memset(&u, 0, sizeof(u));
 	snprintf(u.name, UINPUT_MAX_NAME_SIZE, "r800-keys");
 	u.id.bustype = BUS_VIRTUAL;
@@ -553,6 +558,8 @@ int main(int argc, char **argv)
 	int n = 0, i, out, out_rotary = -1, out_swipe = -1;
 	int lit = 0, dirty = 1, touch_dirty = 1, face = 0, carousel = 0, rot = 0, ever_queried = 0;
 	int pwr = -1, detent = -1, app_up = 0;
+	int top_grab = 0, top_held = 0, top_sent = 0;
+	long top_down = 0;
 	long home_due = 0;
 	long deadline = now_ms() + 400;
 	long last_swipe = 0, last_query = 0;
@@ -592,6 +599,13 @@ int main(int argc, char **argv)
 					detent = n;
 				else
 					perror("EVIOCGRAB tizen_detent");
+			} else if (!strcmp(name, "gpio_keys")) {
+				/* Grabbed so a held press can become recents instead of
+				 * repeating BACK; short presses are re-sent below. */
+				if (ioctl(pf[n].fd, EVIOCGRAB, 1) == 0)
+					top_grab = 1;
+				else
+					perror("EVIOCGRAB top key");
 			}
 		}
 		pf[n++].events = POLLIN;
@@ -629,6 +643,11 @@ int main(int argc, char **argv)
 		}
 		if (home_due) {
 			int w = (int)(home_due - t);
+			if (w < 0) w = 0;
+			if (timeout < 0 || w < timeout) timeout = w;
+		}
+		if (top_held && !top_sent) {
+			int w = (int)(top_down + TOP_HOLD_MS - t);
 			if (w < 0) w = 0;
 			if (timeout < 0 || w < timeout) timeout = w;
 		}
@@ -696,6 +715,10 @@ int main(int argc, char **argv)
 		if (home_due && t >= home_due) {
 			tap(out, KEY_HOMEPAGE);
 			home_due = 0;
+		}
+		if (top_held && !top_sent && t - top_down >= TOP_HOLD_MS) {
+			tap(out, KEY_APPSELECT);	/* recents: close open apps */
+			top_sent = 1;
 		}
 		if (b_held && !p_sent && t - b_down >= HOLD_MS) {
 			key(out, KEY_POWER, 1);
@@ -870,18 +893,34 @@ int main(int argc, char **argv)
 			/* ---- Ambient wake for touch / top button ---- */
 			maybe_wake(out, &ev);
 
-			/* ---- Top button (Back / sleep on watch face) ---- */
+			/* ---- Top button (Back / sleep on watch face / hold: recents) ---- */
 			if (i == 0 && ev.type == EV_KEY && ev.code == KEY_BACK) {
 				if (ev.value == 1) {
 					lit = screen_on();
 					app_up = lit && other_app_in_front();
-				} else if (ev.value == 0 && lit) {
-					if (dirty)
-						query_ui_state(&face, &carousel, &rot);
-					if (face && !app_up) {
-						send_sleep(out);
-						face = 0;
-						carousel = 0;
+					if (top_grab) {
+						top_held = 1;
+						top_sent = 0;
+						top_down = now_ms();
+						/* grabbed: the native wake key no longer reaches
+						 * Android, so wake a dark screen ourselves */
+						if (!lit && !in_ambient())
+							tap(out, KEY_WAKEUP);
+					}
+				} else if (ev.value == 0) {
+					top_held = 0;
+					if (top_sent) {
+						top_sent = 0;	/* recents opened on hold */
+					} else if (lit) {
+						if (dirty)
+							query_ui_state(&face, &carousel, &rot);
+						if (face && !app_up) {
+							send_sleep(out);
+							face = 0;
+							carousel = 0;
+						} else if (top_grab) {
+							tap(out, KEY_BACK);
+						}
 					}
 				}
 			}

@@ -7,8 +7,8 @@ device.type = rotaryEncoder
 # 24 detents per turn = 3.82 per radian
 device.res = 3.8197
 
-# Twice tizen_detent.idc's step (a quarter turn scrolls one screen height):
-# tuned by hand on an SM-R800, -0.25 felt too slow for the bezel's 24 clicks.
-device.scalingFactor = -0.5
+# 3x the Pixel Watch crown feel: about a sixth of a turn scrolls one screen
+# height. -0.25 (the crown) felt too slow for the bezel's 24 clicks.
+device.scalingFactor = -0.75
 
 device.internal = 1
