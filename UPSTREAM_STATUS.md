@@ -33,7 +33,7 @@ evidence for doing so.
 | 15 | Screen dim and timeout | checked 2026-12-21: adaptive brightness is on and the TSL2584 light sensor reports 0 lux in the dark, which dims the screen; off-body mute is enabled. Needs HAL/SysUI work, not a payload setting. |
 | 16 | Reset and Disconnect does not work | not addressed |
 | 21 | No storage for wireless updates, no HR/oxygen | checked 2026-12-21: `/data` is the whole p18 (1.2 GB, 467 MB free), the PPS960 HR sensor is registered and updates stream from the PC (no watch storage needed). Oxygen is not in the R800 sensor list. |
-| 23 | Calls do not work (no audio) | not addressed |
+| 23 | Calls do not work (no audio) | investigated: call UI and DSP call mode work, no audio in either direction; needs deeper DSP/Bluetooth work (see ROADMAP) |
 | 24 | Samsung Health compatibility | unlikely: it needs Samsung's One UI framework |
 | 25 | NFC support | not supported: the kernel config has NFC off and the R800 has no NFC controller |
 | 27 | AOD face skips minutes on TIME_TICK race | likely the same AOD suspend race that #26/#33 fix (kernel build needed); not verified |

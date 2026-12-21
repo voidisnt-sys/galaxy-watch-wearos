@@ -54,6 +54,26 @@ and the supplicant HAL (1.1) rejects the SAE key management with
 - Measured with s2idle during a debug session: ~34 mA average versus ~48 mA
   awake. Tizen managed 3-5 days on this battery; the target here is 12-24 h.
 
+### Call audio (HFP client)
+The watch shows and controls calls from the paired phone (it is a Bluetooth
+hands-free unit), but no audio is heard in either direction.
+
+- The audio HAL engages the DSP call mode and the mixer snapshot confirms it
+  (`ABOX Audio Mode` IN_CALL, `Sound Type` BTVOICE, `UAIF1 SPK` SIFS2,
+  `NSRC1` UAIF1, `NSRC2` SIFS0, DAC gain 164, codec on, speech flags set) and
+  opens the four DSP call PCMs.
+- The phone's SCO audio link drops after about 10 s anyway, and nothing is
+  heard in that window. `hw_ptr` stays 0 on all four DSP DMAs; that is not
+  conclusive because the AP never touches them.
+- The vendor `libbt-vendor.so` does send the BCM43012 PCM configuration
+  (Broadcom vendor HCI `0xFC6D`, parameters `01 00 00 01`) at Bluetooth init.
+- Open questions: whether `VOUTPUTCALL`/`VINPUTCALL` DAPM widgets power up
+  during a call, whether SCO data goes to the host over HCI instead of the
+  chip's PCM bridge, and which Tizen mixer values the call route is missing.
+- Debugging tools built for this: `tinymix`, `tinyplay`, `tinycap` (tinyalsa,
+  root needed for the mixer); the HAL is rebuildable with
+  `build/mk_audio_hal.sh` and deployable from p17 (`/data/r800dev/hwc`).
+
 ### Download mode
 The WPS to AP mode switch is unreliable. The download UI counts button presses
 (`key pressed %d/%d`); the exact sequence is not documented yet.
