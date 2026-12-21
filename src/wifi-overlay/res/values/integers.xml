@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <integer name="config_wifiMaxNativeFailureSelfRecoveryPerHour">10</integer>
+    <integer name="config_wifiMovingPnoScanIntervalMillis">60000</integer>
+    <integer name="config_wifiStationaryPnoScanIntervalMillis">60000</integer>
+</resources>

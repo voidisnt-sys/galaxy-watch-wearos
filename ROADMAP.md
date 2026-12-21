@@ -1,8 +1,8 @@
 # Roadmap
 
 This fork of [Depth118/galaxy-watch-wearos](https://github.com/Depth118/galaxy-watch-wearos)
-tracks upstream and merges its pull requests. The `with-prs` branch is where the
-work happens. This page lists what is done, what is broken and what is planned.
+tracks upstream and merges its pull requests. `main` is where the work happens.
+This page lists what is done, what is broken and what is planned.
 
 ## Done in this fork
 
@@ -29,12 +29,15 @@ WPA2-only networks work. Networks that advertise WPA2 and WPA3 fail with
 and the supplicant HAL (1.1) rejects the SAE key management with
 `FAILURE_ARGS_INVALID`, so the connection never starts.
 
-- Workaround: a WPA2-only SSID (WPA3 off on the router, or a guest network).
-- In progress: an RRO override of `config_wifiSaeUpgradeEnabled` (the resource
-  is overlayable with a product/system/vendor policy, so no Google signature
-  is needed), and a donor `wpa_supplicant` 2.10 (HIDL 1.3, SAE support).
-- WPA3 itself is not supported: the driver does not advertise SAE and the
-  BCM43012 firmware is unlikely to implement PMF.
+- Fixed with an RRO overlay that sets `config_wifiSaeUpgradeEnabled=false`
+  (`com.android.wifi.resources.r11`). The resource is overlayable with a
+  product/system/vendor policy, so no Google signature is needed. The overlay
+  must be enabled and then the watch rebooted: the Wi-Fi stack reads the value
+  at startup, so enabling it on a running system is not enough. Verified on an
+  SM-R800: a WPA2/WPA3 transition AP connects as WPA2.
+- WPA3 itself is still not supported: the driver does not advertise SAE and the
+  BCM43012 firmware is unlikely to implement PMF. A donor `wpa_supplicant` 2.10
+  was tried and abandoned (it needs a matching HAL, libraries and firmware).
 
 ### Deep sleep and battery
 - Deep suspend (`mem` with `mem_sleep=deep`) hangs the watch: neither the
@@ -68,6 +71,5 @@ The WPS to AP mode switch is unreliable. The download UI counts button presses
 - #17 VINTF HALs and the #22 sensors HAL binary if the vendor image is rebuilt.
 
 ## How to help
-- Test the Wi-Fi overlay or supplicant experiments on a real SM-R800.
-- Report which router security modes work.
+- Test the Wi-Fi overlay on other routers and report which security modes work.
 - Add suspend logs (`pstore`) from a deep-suspend hang.

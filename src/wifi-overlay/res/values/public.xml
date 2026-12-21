@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <public type="bool" name="config_wifi_connected_mac_randomization_supported" id="0x7f010000" />
+    <public type="bool" name="config_wifiSaeUpgradeEnabled" id="0x7f010001" />
+    <public type="integer" name="config_wifiMaxNativeFailureSelfRecoveryPerHour" id="0x7f020000" />
+    <public type="integer" name="config_wifiMovingPnoScanIntervalMillis" id="0x7f020001" />
+    <public type="integer" name="config_wifiStationaryPnoScanIntervalMillis" id="0x7f020002" />
+</resources>

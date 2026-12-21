@@ -71,3 +71,22 @@ Developer mode keeps logs on p17 (`/oem/r800dev/`):
 - The vendor supplicant is `/vendor/bin/hw/wpa_supplicant`
   (`strings ... | grep -E 'wpa_supplicant v|android.hardware.wifi.supplicant@'`
   prints its version and the HIDL interfaces it implements).
+
+## Wi-Fi RRO overlay (WPA2/WPA3 transition networks)
+
+The overlay APK lives on p17, bind-mounted over `/product/overlay`:
+`/oem/r800dev/android/product_overlay/WifiOverlay/WifiOverlay.apk`
+(keep the original as `WifiOverlay.apk.bak`). Sources: `src/wifi-overlay/`.
+
+- `cmd overlay list | grep -A1 wifi.resources` shows `[x]` when enabled.
+- `cmd overlay enable com.android.wifi.resources.r11` enables it.
+- `cmd overlay lookup com.android.wifi.resources com.android.wifi.resources:bool/config_wifiSaeUpgradeEnabled`
+  must print `false`.
+- **Reboot after enabling.** The Wi-Fi stack reads the value at startup;
+  enabling it on a running system changes the lookup but not the connect
+  behavior, which still logs `PMF: true` and `setKeyMgmt failed`.
+- The APK must have `resources.arsc` stored uncompressed and 4-byte aligned
+  (targetSdk 30 rule). Otherwise the package manager rejects it with
+  `Failure [-124: Failed parse during installPackageLI ...]`.
+- The overlay is self-signed; that is enough because `config_wifiSaeUpgradeEnabled`
+  is declared overlayable with a product/system/vendor policy.
