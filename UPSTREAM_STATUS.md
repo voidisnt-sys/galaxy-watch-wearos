@@ -30,13 +30,13 @@ evidence for doing so.
 | 12 | Bluetooth dropout, controller startup timeouts | #10 (UART IRQ fix) is in `main`; not in the v1.0 release |
 | 13 | Recent apps button does not exist | addressed: top button hold opens recents (`r800keys`) |
 | 14 | Cannot connect to Google Health app | not addressed |
-| 15 | Screen dim and timeout | not addressed |
+| 15 | Screen dim and timeout | checked 2026-12-21: adaptive brightness is on and the TSL2584 light sensor reports 0 lux in the dark, which dims the screen; off-body mute is enabled. Needs HAL/SysUI work, not a payload setting. |
 | 16 | Reset and Disconnect does not work | not addressed |
-| 21 | No storage for wireless updates, no HR/oxygen | partly: `/data` grows on p18 and updates can keep data; HR calibration in #22 |
+| 21 | No storage for wireless updates, no HR/oxygen | checked 2026-12-21: `/data` is the whole p18 (1.2 GB, 467 MB free), the PPS960 HR sensor is registered and updates stream from the PC (no watch storage needed). Oxygen is not in the R800 sensor list. |
 | 23 | Calls do not work (no audio) | not addressed |
 | 24 | Samsung Health compatibility | unlikely: it needs Samsung's One UI framework |
 | 25 | NFC support | not supported: the kernel config has NFC off and the R800 has no NFC controller |
-| 27 | AOD face skips minutes on TIME_TICK race | partly: #26/#33 fix AOD-aborted suspends, not the minute skip |
+| 27 | AOD face skips minutes on TIME_TICK race | likely the same AOD suspend race that #26/#33 fix (kernel build needed); not verified |
 | 32 | v1.0 field report (deep sleep, NFC crash loop, BT timeouts) | partly: NFC app is uninstalled, BT fixed in `main`, deep sleep still open |
 | 34 | Support 42 mm LTE model | out of scope: different hardware |
 | 36 | Support SM-R805F (LTE) | out of scope: different hardware |
