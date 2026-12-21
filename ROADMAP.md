@@ -53,6 +53,11 @@ and the supplicant HAL (1.1) rejects the SAE key management with
   need a kernel build to reach the watch.
 - Measured with s2idle during a debug session: ~34 mA average versus ~48 mA
   awake. Tizen managed 3-5 days on this battery; the target here is 12-24 h.
+- Re-measured 2026-12-21 (SM-R800, screen off, Wi-Fi on): awake idle ~40-56 mA,
+  s2idle ~43-51 mA over ~11 min (2% battery). s2idle keeps the SoC domains
+  powered (429 suspend cycles, constant Wi-Fi wakeups), so it saves nothing
+  measurable. At ~40-50 mA the watch lasts ~10 h standby, so the 12-24 h target
+  needs working deep suspend, which needs a kernel build.
 
 ### Call audio (HFP client)
 The watch shows and controls calls from the paired phone (it is a Bluetooth
