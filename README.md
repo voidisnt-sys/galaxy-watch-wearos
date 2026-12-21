@@ -135,6 +135,7 @@ ignores.
 ## Documentation
 
 - [ROADMAP.md](ROADMAP.md) - what is done, known issues and what is planned
+- [UPSTREAM_STATUS.md](UPSTREAM_STATUS.md) - status of every upstream pull request and issue
 - [docs/AI_USAGE.md](docs/AI_USAGE.md) - AI usage disclosure
 - [docs/DEBUGGING.md](docs/DEBUGGING.md) - adb, root shell, flashing, suspend and Wi-Fi notes
 
