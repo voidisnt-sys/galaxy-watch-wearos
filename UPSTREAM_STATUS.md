@@ -30,7 +30,7 @@ evidence for doing so.
 | 12 | Bluetooth dropout, controller startup timeouts | #10 (UART IRQ fix) is in `main`; not in the v1.0 release |
 | 13 | Recent apps button does not exist | addressed: top button hold opens recents (`r800keys`) |
 | 14 | Cannot connect to Google Health app | not addressed |
-| 15 | Screen dim and timeout | checked 2026-12-21: adaptive brightness is on and the TSL2584 light sensor reports 0 lux in the dark, which dims the screen; off-body mute is enabled. Needs HAL/SysUI work, not a payload setting. |
+| 15 | Screen dim and timeout | investigated: the light sensor works (4-6 lux indoors), but framework-res ships empty brightness nits tables, so auto mode pins the panel near black, and a framework overlay cannot reach system_server's DisplayPowerController. The payload now sets a one-time manual default (mode off, 100/255). Off-body screen-off is normal Wear behavior. |
 | 16 | Reset and Disconnect does not work | not addressed |
 | 21 | No storage for wireless updates, no HR/oxygen | checked 2026-12-21: `/data` is the whole p18 (1.2 GB, 467 MB free), the PPS960 HR sensor is registered and updates stream from the PC (no watch storage needed). Oxygen is not in the R800 sensor list. |
 | 23 | Calls do not work (no audio) | investigated: call UI and DSP call mode work, no audio in either direction; needs deeper DSP/Bluetooth work (see ROADMAP) |

@@ -695,6 +695,18 @@ fi
           k "perf: animations set to 0.5x" ) > /dev/null 2>&1 &
     fi
 
+    # One-time brightness default, own marker. Adaptive brightness has no usable
+    # curve on this port (framework-res ships empty nits tables and a framework
+    # overlay cannot reach system_server's DisplayPowerController), so auto mode
+    # pins the panel near black in low light. Set a sane manual level once; after
+    # this the user's own slider choice is kept. rm /data/r800-brightness-done to redo.
+    if [ ! -f /data/r800-brightness-done ]; then
+        ( /system/bin/settings put system screen_brightness_mode 0
+          /system/bin/settings put system screen_brightness 100
+          touch /data/r800-brightness-done
+          k "display: default brightness set" ) > /dev/null 2>&1 &
+    fi
+
     # Background AOT compile of the apps on the launch path, once each, only
     # while charging (dex2oat is pinned to cpu0 above and takes a long time on
     # these two A53s; on the charger the heat and latency do not matter). Each
