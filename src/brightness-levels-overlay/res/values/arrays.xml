@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- More slider steps than the stock 5 (255 160 110 60 10), weighted
+         towards the dark end where fine control matters on a watch. -->
+    <integer-array name="brightness_levels">
+        <item>255</item>
+        <item>200</item>
+        <item>160</item>
+        <item>125</item>
+        <item>100</item>
+        <item>75</item>
+        <item>55</item>
+        <item>40</item>
+        <item>25</item>
+        <item>10</item>
+    </integer-array>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.r800.overlay.brightness_levels">
+    <overlay android:targetPackage="com.google.android.apps.wearable.settings" android:priority="1" />
+    <application android:hasCode="false" />
+</manifest>

@@ -1,0 +1,11 @@
+version: 3.0.3
+apkFileName: BrightnessLevelsOverlay.apk
+usesFramework:
+  ids:
+  - 1
+sdkInfo:
+  minSdkVersion: 30
+  targetSdkVersion: 30
+versionInfo:
+  versionCode: 1
+  versionName: 1.0
