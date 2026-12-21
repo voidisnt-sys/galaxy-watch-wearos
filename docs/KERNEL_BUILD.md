@@ -25,20 +25,34 @@ their hunks are simple additions, apply them by hand:
 ## bcmdhd (Wi-Fi)
 
 The patch expects `drivers/net/wireless/bcmdhd`, which is not in the AOSP
-Exynos tree - it came from a separate "exynos-modules" tree that no longer
-exists at its old URL. The R800's Wi-Fi chip is a BCM43012 (its nvram says
-`43012B0 optimized NVRAM`), and Broadcom's bcmdhd driver is one shared code
-base across chips. Tizen's public kernel mirror has it:
+Exynos tree. It comes from the separate exynos-modules project, now published
+as split repositories under <https://android.googlesource.com/kernel/exynos-modules/>:
 
-- <https://git.tizen.org/cgit/platform/kernel/linux-exynos.git> branch `tizen_4.0`
-- path: `drivers/net/wireless/bcmdhd4358`
-- no anonymous git clone is available; the files can be fetched with cgit's
-  `plain/` view (see `cgit_mirror.py` in the working notes) or per file.
+- `exynos-modules/drivers` branch `android-exynos-r11-4.19-android11-wear-jr3`
+  (the same branch as the kernel), path `net/wireless/bcmdhd` - the repo root
+  maps to the kernel's `drivers/`.
+- Sparse clone:
+  `git clone --depth 1 -b <branch> --filter=blob:none --sparse <url> exynos-modules-drivers`
+  then `git sparse-checkout set net/wireless/bcmdhd`.
 
-After copying it into the tree as `drivers/net/wireless/bcmdhd`, the patch's
-bcmdhd hunks have to be applied by hand (they touch `Makefile`, `bcmsdh.c`,
-`bcmsdh_sdmmc.c`, `dhd_custom_exynos.c`, `dhd_linux.c`, `dhd_linux_platdev.c`,
-`dhd_sdio.c`, `include/bcmsdh.h`, `wl_cfg_btcoex.c`).
+Copy it to `drivers/net/wireless/bcmdhd`, then wire it into the tree:
+
+- `drivers/net/wireless/Kconfig`: `source "drivers/net/wireless/bcmdhd/Kconfig"`
+  before `endif # WLAN`
+- `drivers/net/wireless/Makefile`: `obj-$(CONFIG_BCMDHD) += bcmdhd/`
+
+Then the patch's nine bcmdhd hunks apply with `patch -p1` (fuzz 3); only the
+`Makefile` append has to be done by hand (the file is shorter than the patch
+context expects):
+
+```
+# r800: old vendor code, clang 19 rejects K&R-style () prototypes
+ccflags-y += -Wno-error=strict-prototypes -Wno-strict-prototypes
+```
+
+Tizen's public mirror (`platform/kernel/linux-exynos`, branch `tizen_4.0`,
+`drivers/net/wireless/bcmdhd4358`) is a dead end: that driver has no BCM43012
+support (the R800's chip), and the wearable Tizen branches have no bcmdhd at all.
 
 ## Build environment
 
@@ -49,7 +63,7 @@ easier (colima + docker on the Mac):
 docker run --rm -v <tree>:/build -w /build ubuntu:24.04 bash -c '
   apt-get update && apt-get install -y clang lld llvm make gcc bc bison flex \
     libssl-dev libelf-dev python3 kmod cpio gzip xz-utils
-  cp r800.config .config
+  cp r800-running.config .config
   ./scripts/config --file .config --set-str INITRAMFS_SOURCE ""
   make ARCH=arm64 CC=clang LD=ld.lld AR=llvm-ar NM=llvm-nm \
     OBJCOPY=llvm-objcopy OBJDUMP=llvm-objdump STRIP=llvm-strip olddefconfig
@@ -58,6 +72,10 @@ docker run --rm -v <tree>:/build -w /build ubuntu:24.04 bash -c '
 ```
 
 Notes:
+- `r800-running.config` is the config of the running kernel, pulled from the
+  watch (`adb shell cat /proc/config.gz | gunzip`). `src/kernel/r800.config`
+  differs from it in 37 lines (e.g. `DEBUG_SNAPSHOT`), and the running config
+  is known to boot.
 - `r800.config` points `INITRAMFS_SOURCE` at the author's old path
   (`/root/initramfs/list.txt`); the watch boots from the separate
   `ramdisk.img`, so set it to empty.

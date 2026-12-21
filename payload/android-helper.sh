@@ -48,11 +48,16 @@ $B mkdir -p /dev/block/bootdevice/by-name
 # Keep system suspend guarded by default; explicit SLEEP is experimental.
 SLEEPF=/oem/r800dev/android/SLEEP
 if [ -f "$SLEEPF" ]; then
-    # s2idle is the only suspend mode that does not hang on this port (deep
-    # suspend needs the kernel fixes and is still unproven); the kernel
-    # default is deep, so select s2idle explicitly.
-    echo s2idle > /sys/power/mem_sleep 2>/dev/null
-    k "power: full suspend enabled by SLEEP opt-in (s2idle, unverified stability)"
+    # s2idle is the only suspend mode proven to resume on this port; the
+    # kernel default is deep, which hangs unless the kernel fixes help.
+    # android/DEEP opts into deep suspend for testing it.
+    if [ -f /oem/r800dev/android/DEEP ]; then
+        echo deep > /sys/power/mem_sleep 2>/dev/null
+        k "power: full suspend enabled by SLEEP+DEEP opt-in (deep suspend test)"
+    else
+        echo s2idle > /sys/power/mem_sleep 2>/dev/null
+        k "power: full suspend enabled by SLEEP opt-in (s2idle, unverified stability)"
+    fi
 else
     if echo r800helper > /sys/power/wake_lock 2>/dev/null; then
         k "power: system suspend guarded"
