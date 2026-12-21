@@ -5,3 +5,8 @@
 *.tar
 *.tar.md5
 *.zip
+
+# macOS and Python cruft
+.DS_Store
+__pycache__/
+*.pyc

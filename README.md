@@ -7,6 +7,14 @@ Samsung's bootloader stays.
 
 It works only on the SM-R800. It was developed and tested on one watch.
 
+> This repository is a fork of
+> [Depth118/galaxy-watch-wearos](https://github.com/Depth118/galaxy-watch-wearos).
+> The `with-prs` branch merges the upstream pull requests and adds the changes
+> listed in [ROADMAP.md](ROADMAP.md).
+>
+> **AI disclosure:** this fork was developed with heavy AI assistance (an AI
+> coding agent). See [docs/AI_USAGE.md](docs/AI_USAGE.md).
+
 ## What works
 
 - Display, touch, both buttons and the rotating bezel
@@ -21,13 +29,13 @@ It works only on the SM-R800. It was developed and tested on one watch.
 - Wireless charging on Samsung's charger, with a charging screen when the watch is off
 - Flashing updates over Wi-Fi
 
-Deep sleep partially works.
+Deep sleep partially works; [ROADMAP.md](ROADMAP.md) has the details.
 
 ## Buttons
 
 | Button | Press | Double press | Hold |
 |---|---|---|---|
-| Top | Back, or screen off on the watch face | | |
+| Top | Back, or screen off on the watch face | | App switcher (recents) |
 | Bottom | Home and app list | Gemini | Power menu |
 
 The rotating bezel works like on Tizen. On the watch face and tiles each click
@@ -123,6 +131,12 @@ ignores.
 2. Payload: run `build/mkpayload-release.sh`.
 3. Package: run `build/mkrelease.sh`. It needs Samsung's combination firmware
    `COMBINATION-FT40_R800XXU1ARI2`.
+
+## Documentation
+
+- [ROADMAP.md](ROADMAP.md) - what is done, known issues and what is planned
+- [docs/AI_USAGE.md](docs/AI_USAGE.md) - AI usage disclosure
+- [docs/DEBUGGING.md](docs/DEBUGGING.md) - adb, root shell, flashing, suspend and Wi-Fi notes
 
 ## Credits and licenses
 
