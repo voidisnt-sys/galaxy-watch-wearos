@@ -317,10 +317,10 @@ dev && $B dmesg | $B grep -i -E "exynos-dm|exynos_acme|fvmap|devfreq|G3D|ztm620|
 SW=$($B cat /sys/class/zram-control/hot_add 2>/dev/null)
 if [ -n "$SW" ]; then
     echo lz4 > /sys/block/zram$SW/comp_algorithm 2>/dev/null
-    # 512 MB (A/B, 2026-12-20): at 300 MB it sat nearly full and lmkd dropped
-    # cached apps more often; 400 MB helped. lz4 packs ~3:1 here, so a full
-    # device costs ~170 MB of RAM. Revert to 419430400 if it thrashes more.
-    echo 536870912 > /sys/block/zram$SW/disksize
+    # 400 MB (reverted from a 512 MB A/B, 2026-12-20): lz4 packs ~3:1 here, so
+    # a full device costs ~135 MB of RAM; 512 MB swapped more and cost CPU.
+    # At 300 MB it sat nearly full and lmkd dropped cached apps more often.
+    echo 419430400 > /sys/block/zram$SW/disksize
     for i in 1 2 3 4 5 6 7 8 9 10; do [ -b /dev/block/zram$SW ] && break; $B sleep 1; done
     [ -b /dev/block/zram$SW ] || $B mknod /dev/block/zram$SW b $($B cat /sys/block/zram$SW/dev | $B tr : ' ')
     $B mkswap /dev/block/zram$SW >/dev/null 2>&1 && $B swapon /dev/block/zram$SW
@@ -647,11 +647,10 @@ fi
             echo 1 > "$IDLE" 2>/dev/null || k "power: state1 disable failed cpu$c"
         fi
     done
-    # Keep both cores online. The Exynos hotplug driver has no load policy here,
-    # so CPU1 otherwise stays offline and everything shares one core (tile
-    # swipes: 99th-percentile frame 200 ms -> 31 ms, CPU pressure halved). Idle
-    # cores still power down (state1 above) and suspend still takes CPU1 down.
-    echo 2 > /sys/power/cpuhotplug/min_online_cpu 2>/dev/null
+    # Let CPU1 hotplug (A/B, 2026-12-20): keeping both cores online was smoother
+    # (tile swipes p99 200 -> 31 ms) but an idle second core costs power. 1
+    # lets the hotplug driver park it; set 2 to keep it always on.
+    echo 1 > /sys/power/cpuhotplug/min_online_cpu 2>/dev/null
 
     # /data is only 190 MB: Play Store keeps re-downloading an update (35-57 MB a
     # try) that can never install, until writes fail with ENOSPC (overlays, prefs
